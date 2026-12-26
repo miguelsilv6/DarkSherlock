@@ -113,7 +113,9 @@ _CHARS_PER_TOKEN = 2.5
 
 def _context_budget_chars(llm, fixed_prompt_chars: int, default_ctx: int = 8192, default_out: int = 2048) -> int:
     """Caracteres de evidência que cabem no contexto do modelo, descontando o prompt fixo e a resposta."""
-    n_ctx = getattr(llm, "n_ctx", None) or getattr(llm, "num_ctx", None) or default_ctx
+    n_ctx = (getattr(llm, "n_ctx", None) or getattr(llm, "num_ctx", None)
+             or (getattr(llm, "extra_body", None) or {}).get("num_ctx")  # LiteLLM
+             or default_ctx)
     max_out = getattr(llm, "max_tokens", None) or getattr(llm, "num_predict", None) or default_out
     if not isinstance(max_out, int) or max_out <= 0:
         max_out = default_out

@@ -99,16 +99,16 @@ def check_llm_health(model_choice):
     """
     Test actual connectivity to the selected LLM by sending a minimal prompt.
 
-    Suporta dois backends: modelo leve embutido (llama.cpp in-process) e
-    Ollama local.
+    Suporta o modelo leve embutido (llama.cpp in-process), Ollama e LiteLLM.
     Returns {status, latency_ms, error, provider}.
     """
     import local_models
+    from config import LITELLM_BASE_URL
 
     provider = (
         "llama.cpp (embutido)"
         if local_models.is_builtin(model_choice)
-        else "Ollama (local)"
+        else "LiteLLM" if LITELLM_BASE_URL else "Ollama (local)"
     )
 
     # Não desencadear o download (400MB-1.1GB) num health-check: bloquearia a
