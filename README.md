@@ -436,6 +436,20 @@ DarkSherlock também detecta modelos servidos por Ollama, listando tudo o que
 `GET /api/tags` devolver — úteis quando se quer mais qualidade que os modelos
 embutidos leves.
 
+### Ollama através de um proxy LiteLLM
+
+Se o Ollama só estiver acessível através de um LiteLLM, define no `.env`:
+
+```env
+LITELLM_BASE_URL=http://servidor:4000
+LITELLM_API_KEY=sk-...
+```
+
+Os modelos passam a vir de `GET /v1/models` do proxy e o `OLLAMA_BASE_URL` é
+ignorado. No LiteLLM, configura-os com o prefixo `ollama_chat/`: é assim que o
+`num_ctx` (8192 por omissão, ver `OLLAMA_NUM_CTX`) chega ao Ollama; sem ele, o
+Ollama pode cortar o prompt sem avisar.
+
 ### Authenticated Forum Sources
 
 DarkSherlock now supports authenticated forum sources via dedicated adapters

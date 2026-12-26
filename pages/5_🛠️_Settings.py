@@ -17,7 +17,7 @@ import streamlit as st
 from llm_utils import get_model_choices
 from llm import PRESET_PROMPTS
 from health import check_llm_health, check_search_engines, check_tor_proxy, rotate_tor_circuit
-from config import OLLAMA_BASE_URL
+from config import LITELLM_BASE_URL, OLLAMA_BASE_URL
 from sidebar import render_sidebar
 from audit import setup_file_logging
 from ui_theme import inject_theme
@@ -81,7 +81,7 @@ else:
                 f"descarregado automaticamente na 1ª investigação. {spec['desc']}"
             )
     else:
-        st.caption("Modelo Ollama detectado via API local.")
+        st.caption("Modelo servido pelo LiteLLM." if LITELLM_BASE_URL else "Modelo Ollama detectado via API local.")
 
 # ---------------------------------------------------------------------------
 # Pipeline Settings
@@ -188,8 +188,10 @@ else:
         icon="⚠️",
     )
 
-# Ollama (opcional)
-if OLLAMA_BASE_URL:
+# Ollama (opcional), direto ou via LiteLLM
+if LITELLM_BASE_URL:
+    st.info(f"**LiteLLM** — {LITELLM_BASE_URL}", icon="ℹ️")
+elif OLLAMA_BASE_URL:
     st.info(f"**Ollama** (opcional) — {OLLAMA_BASE_URL}", icon="ℹ️")
 else:
     st.info("**Ollama** (opcional) — `OLLAMA_BASE_URL` não definido", icon="ℹ️")

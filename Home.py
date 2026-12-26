@@ -93,11 +93,12 @@ def _render_pipeline_error(stage: str, err: Exception) -> None:
     raw_message = str(err).strip() or err.__class__.__name__
     message = _scrub_secrets(raw_message)
 
-    # Dicas de diagnóstico — o projecto suporta apenas Ollama local. Outras
+    # Dicas de diagnóstico — Ollama direto ou via proxy LiteLLM. Outras
     # providers podem ser reintroduzidos no futuro via llm_utils.resolve_model_config.
     hints = [
         "- Ensure Ollama is running: `ollama serve` (default: http://localhost:11434).",
         "- Confirm `OLLAMA_BASE_URL` is set in `.env` and matches the running daemon.",
+        "- If using LiteLLM: check `LITELLM_BASE_URL` and `LITELLM_API_KEY` in `.env`.",
         "- Pull the model first: `ollama pull <model-name>`.",
         "- Restart the app after updating `.env` so the new values are picked up.",
     ]
@@ -120,6 +121,7 @@ def _render_pipeline_error(stage: str, err: Exception) -> None:
 # Padrões de credenciais que podem aparecer em str(exception) de bibliotecas
 # HTTP (requests, urllib3, langchain). Capturamos por prefixo + valor.
 _SECRET_PATTERNS = [
+    re.compile(r"\b(sk-)[A-Za-z0-9_\-\.]+"),
     re.compile(r"(?i)(bearer\s+)[A-Za-z0-9_\-\.=]+"),
     re.compile(r"(?i)(api[_-]?key[=:\s]+)[\"']?[A-Za-z0-9_\-]+[\"']?"),
     re.compile(r"(?i)(authorization[=:\s]+)[\"']?[^\s\"'&]+[\"']?"),

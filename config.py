@@ -11,6 +11,8 @@ Modelos LLM suportados:
 
 Variáveis configuráveis:
     - OLLAMA_BASE_URL     : URL do servidor Ollama (opcional).
+    - LITELLM_BASE_URL    : URL de um proxy LiteLLM (opcional; substitui o Ollama direto).
+    - LITELLM_API_KEY     : chave desse proxy.
     - DARKSHERLOCK_MODELS_DIR : pasta de cache dos GGUF embutidos.
     - DARKSHERLOCK_DEFAULT_MODEL : chave do modelo embutido por omissão.
 """
@@ -25,6 +27,11 @@ load_dotenv()
 # URL base do servidor Ollama local (opcional — a app funciona sem Ollama
 # graças ao modelo leve embutido). Exemplo: http://localhost:11434
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+
+# Proxy LiteLLM (opcional), para um Ollama só acessível através dele. Quando
+# definido, os modelos vêm do proxy e OLLAMA_BASE_URL é ignorado.
+LITELLM_BASE_URL = os.getenv("LITELLM_BASE_URL", "").strip().rstrip("/").removesuffix("/v1")
+LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "").strip()
 
 # Versão do pipeline de investigação, gravada em cada investigação. Permite
 # separar, na avaliação, resultados obtidos com versões diferentes do código

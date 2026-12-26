@@ -318,6 +318,14 @@ OLLAMA_BASE_URL=http://localhost:11434
 ```
 
 Se `OLLAMA_BASE_URL` nao estiver definido, o valor por omissao `http://localhost:11434` e usado.
+Se o Ollama so estiver acessivel atraves de um proxy LiteLLM, define antes
+(o `OLLAMA_BASE_URL` passa a ser ignorado):
+
+```
+LITELLM_BASE_URL=http://servidor:4000
+LITELLM_API_KEY=sk-...
+```
+
 Para iniciar o Ollama: `ollama serve`. Para instalar modelos: `ollama pull <nome>`.
 """)
 
