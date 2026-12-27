@@ -79,3 +79,11 @@ def test_investigation_pdf_data_old_json_without_new_fields():
     assert out["timestamp_utc"] == "2026-01-01T00:00:00"
     assert out["results_found"] == 1 and out["results_scraped"] == 1
     report.generate_forensic_pdf(out)  # não rebenta com JSON antigo
+
+
+def test_full_onion_url_is_printed():
+    url = "http://" + "a2b3c4d5" * 7 + ".onion/caminho/longo/pagina.php?id=" + "9" * 80
+    text = _pdf_text({"audit_id": "x", "query": "q", "sources": [{"link": url, "title": "t"}],
+                      "scraped_content": {url: "texto"}, "summary": "s",
+                      "integrity": report.compute_integrity_hashes({url: "texto"})})
+    assert "".join(text.split()).count(url) == 2  # tabela de hashes e fontes analisadas

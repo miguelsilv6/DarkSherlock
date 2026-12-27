@@ -165,7 +165,8 @@ def run_one(scenario: dict, model_choice: str, llm, run_kind: str = "scenarios",
         raise
 
     inv_fname = _save(scenario, r, run_kind, **extra)
-    log_investigation(pipeline.audit_record(r, scenario_id=scenario["id"]))
+    if not log_investigation(pipeline.audit_record(r, scenario_id=scenario["id"])):
+        print(f"AVISO: {scenario['id']}: a execução não ficou no audit trail (ver logs/app.log).", file=sys.stderr)
 
     return {
         "scenario_id": scenario["id"],

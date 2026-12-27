@@ -60,7 +60,7 @@ def test_run_one_records_the_run_kind(tmp_path, monkeypatch):
     import pipeline
     import run_scenarios as RS
     monkeypatch.setattr(RS, "INVESTIGATIONS_DIR", tmp_path)
-    monkeypatch.setattr(RS, "log_investigation", lambda rec: None)
+    monkeypatch.setattr(RS, "log_investigation", lambda rec: True)
     monkeypatch.setattr(RS.pipeline, "run_pipeline", lambda q, p, llm, **k: pipeline.PipelineResult(query=q))
     sc = {"id": "A1", "domain": "Threat Intel", "preset": "threat_intel", "query": "lockbit"}
     row = RS.run_one(sc, "M", None, run_kind="induced_resilience", disabled_engine="Ahmia")

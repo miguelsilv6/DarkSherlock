@@ -107,14 +107,14 @@ def setup_file_logging(level: int = logging.DEBUG) -> None:
     logging.getLogger("watchdog").setLevel(logging.WARNING)
 
 
-def log_investigation(data: dict) -> None:
+def log_investigation(data: dict) -> bool:
     """
     Regista uma investigação completa no ficheiro de auditoria.
 
     Cada chamada adiciona uma nova linha ao ficheiro JSONL.
     O ficheiro e o diretório são criados automaticamente se não existirem.
-    Falhas de escrita são silenciadas para não interromper o pipeline
-    de investigação — o log é complementar, não crítico.
+    Uma falha de escrita não interrompe a investigação, mas fica no log
+    aplicacional e devolve False, para quem chama avisar o investigador.
 
     Args:
         data: Dicionário com os campos da investigação. Campos esperados:
@@ -145,11 +145,11 @@ def log_investigation(data: dict) -> None:
         # Escrever em modo append — uma linha JSON por investigação
         with open(_LOG_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return True
 
-    except Exception:
-        # O log de auditoria não deve nunca interromper a investigação.
-        # Em produção, aqui seria registado num logger secundário.
-        pass
+    except Exception:  # noqa: BLE001 — o registo não pode interromper a investigação
+        logging.getLogger("audit").exception("Falha ao escrever no audit trail (%s).", _LOG_FILE)
+        return False
 
 
 def load_audit_log() -> list[dict]:

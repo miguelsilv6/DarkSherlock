@@ -128,7 +128,7 @@ class _ForensicPDF(FPDF):
         self.set_font("Helvetica", "B", 9)
         self.set_text_color(80, 80, 80)
         self.cell(0, 6, "DarkSherlock -- Relatorio de Investigacao OSINT", align="C")
-        self.ln(2)
+        self.ln(7)
         self.set_draw_color(180, 180, 180)
         self.line(10, self.get_y(), self.w - 10, self.get_y())
         self.ln(4)
@@ -285,7 +285,7 @@ def generate_forensic_pdf(data: dict) -> bytes:
         pdf.set_font("Helvetica", "B", 11)
         pdf.cell(0, 8, f"  {_safe(title)}", fill=True)
         pdf.set_text_color(0, 0, 0)
-        pdf.ln(5)
+        pdf.ln(10)  # mais do que a altura da barra (8), senão tapa a primeira linha
 
     def _field(label: str, value: str):
         """Campo de metadados com label em negrito."""
@@ -357,11 +357,9 @@ def generate_forensic_pdf(data: dict) -> bytes:
     pdf.set_fill_color(248, 248, 252)
 
     for url, sha in source_hashes.items():  # todos (a quebra de página é automática)
-        # URL truncada para caber na linha
-        short_url = (url[:55] + "...") if len(url) > 58 else url
+        # URL completo: um endereço .onion v3 tem 56 caracteres e, cortado, não identifica a fonte.
         pdf.set_fill_color(248, 248, 252)
-        pdf.cell(0, 5, f"  {_safe(short_url)}", fill=True, border=0)
-        pdf.ln(5)
+        pdf.multi_cell(0, 5, f"  {_safe(url)}", fill=True, border=0, new_x="LMARGIN", new_y="NEXT")
         pdf.set_x(15)
         pdf.set_fill_color(240, 245, 240)
         pdf.cell(0, 5, f"    SHA-256: {sha}", fill=True, border=0)
@@ -401,14 +399,12 @@ def generate_forensic_pdf(data: dict) -> bytes:
         pdf.set_font("Helvetica", "B", 9)
         pdf.cell(22, 6, f"[FONTE {i}]", border=0)
         pdf.set_font("Helvetica", "B", 9)
-        pdf.multi_cell(0, 6, title, border=0)
+        pdf.multi_cell(0, 6, title, border=0, new_x="LMARGIN", new_y="NEXT")  # senão o URL sai fora da página
 
         # URL como código
         pdf.set_font("Courier", "", 7)
         pdf.set_fill_color(245, 245, 250)
-        short_link = (_safe(link[:75]) + "...") if len(link) > 78 else _safe(link)
-        pdf.cell(0, 5, f"  URL: {short_link}", fill=True)
-        pdf.ln(5)
+        pdf.multi_cell(0, 5, f"  URL: {_safe(link)}", fill=True, new_x="LMARGIN", new_y="NEXT")
 
         # Timestamps
         if retrieved or scraped:
@@ -525,7 +521,7 @@ def generate_forensic_pdf(data: dict) -> bytes:
         pdf.set_fill_color(230, 230, 245)
         pdf.set_font("Helvetica", "B", 9)
         pdf.cell(0, 7, f"  {_safe(titulo)}", fill=True)
-        pdf.ln(4)
+        pdf.ln(8)
         pdf.set_font("Helvetica", "", 9)
         pdf.multi_cell(0, 6, _safe(descricao))
         pdf.ln(5)
