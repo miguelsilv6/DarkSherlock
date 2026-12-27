@@ -21,6 +21,20 @@ A1, A2, B1, B2, C1, C2, D1, D2.
 - C1: email sintético num domínio reservado (`.test`). É um controlo negativo: o resultado
   correto é zero fontes.
 - A3 serve só de piloto e não entra em nenhum resultado.
+- `scenarios.public.json` traz o C1 por preencher, para o email do investigador. Este protocolo
+  **não o usa**: em `scenarios.local.json`, o C1 leva a *query* sintética abaixo. O piloto não
+  começa sem confirmar que o ficheiro local tem exatamente estas *queries*.
+
+| Cenário | *Query* |
+|---|---|
+| A1 | `LockBit leak site` |
+| A2 | `RockYou2024 password leak` |
+| B1 | `Akira ransomware` |
+| B2 | `Ragnar Locker TAP Air Portugal` |
+| C1 | `john.doe@example-corp.test breach` |
+| C2 | `LinkedIn scraped data 700 million` |
+| D1 | `Twitch source code leak` |
+| D2 | `Toyota T-Connect access key leak` |
 
 ## 3. Quem faz o quê
 
