@@ -12,8 +12,8 @@ execução da ferramenta, permitindo ao investigador ou programador:
     as mensagens de logging emitidas pelos módulos da aplicação (scraping,
     pesquisa, erros de rede, etc.) através do sistema standard `logging`.
 
-  - Limpar os ficheiros de log quando necessário (ex.: entre investigações
-    para reduzir ruído, ou para iniciar um novo registo limpo).
+  - Limpar o log aplicacional (logs/app.log). O audit trail não pode ser
+    limpo aqui: é só de acréscimo.
 
 Contexto académico: Dissertação de Mestrado em Cibersegurança — ferramenta
 OSINT para monitorização da dark web.
@@ -70,7 +70,8 @@ st.caption("Diagnóstico em tempo real — logs de auditoria e aplicação")
 # Barra de acções — botões de limpeza e atualização
 # ---------------------------------------------------------------------------
 
-col_refresh, col_clear_app, col_clear_audit, col_clear_all = st.columns(4)
+# O audit trail é só de acréscimo: não se limpa a partir da aplicação.
+col_refresh, col_clear_app = st.columns(2)
 
 with col_refresh:
     refresh = st.button("🔄 Atualizar", width="stretch",
@@ -81,25 +82,6 @@ with col_clear_app:
                  help="Apaga o conteúdo de logs/app.log e as cópias rodadas"):
         _clear_app_log()
         st.success("logs/app.log limpo.")
-        time.sleep(0.5)
-        st.rerun()
-
-with col_clear_audit:
-    if st.button("🗑 Limpar Audit Log", width="stretch",
-                 help="Apaga o conteúdo de logs/audit.jsonl"):
-        if _AUDIT_LOG.exists():
-            _AUDIT_LOG.write_text("", encoding="utf-8")
-        st.success("logs/audit.jsonl limpo.")
-        time.sleep(0.5)
-        st.rerun()
-
-with col_clear_all:
-    if st.button("💣 Limpar Tudo", width="stretch",
-                 help="Apaga todos os ficheiros de log"):
-        _clear_app_log()
-        if _AUDIT_LOG.exists():
-            _AUDIT_LOG.write_text("", encoding="utf-8")
-        st.success("Todos os logs limpos.")
         time.sleep(0.5)
         st.rerun()
 

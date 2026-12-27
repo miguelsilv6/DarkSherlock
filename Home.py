@@ -618,7 +618,8 @@ if run_button and query:
     # Persistência (JSON da investigação) e audit trail, no formato único de pipeline.py.
     _fname = pipeline.save_investigation(
         pipeline.investigation_record(run, preset_label=selected_preset_label), INVESTIGATIONS_DIR)
-    log_investigation(pipeline.audit_record(run, preset_label=selected_preset_label))
+    if not log_investigation(pipeline.audit_record(run, preset_label=selected_preset_label)):
+        st.error("Esta investigação NÃO ficou registada no audit trail (logs/audit.jsonl). Ver logs/app.log.")
 
     st.success(f"Pipeline completed in {_fmt_ms(run.total_ms)} — saved as `{_fname}`")
 

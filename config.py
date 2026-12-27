@@ -43,7 +43,8 @@ LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "").strip()
 # PT/EN como contexto, variantes de países, refinação traduz para inglês.
 # "2.3" = vagas da Etapa 4 que o LLM deixa vazias são preenchidas por termos-chave
 # no título/URL; "selected_by" em cada fonte).
-PIPELINE_VERSION = "2.3"
+# "2.4" = URL completo no PDF; audit trail sem limpeza na app e com aviso de falha de escrita.
+PIPELINE_VERSION = "2.4"
 
 # Parâmetros de inferência dos modelos Ollama. num_ctx tem omissão 8192 (ver
 # abaixo); os restantes só se passam se definidos. Para replicar por completo os

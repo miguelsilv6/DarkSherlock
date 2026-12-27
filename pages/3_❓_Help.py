@@ -170,7 +170,7 @@ Pagina de diagnostico que centraliza toda a informacao de logs e auditoria.
   (scraping timeouts, erros de rede, debug messages)
 - **Filtro por nivel** — filtra por DEBUG, INFO, WARNING, ERROR
 - **Metricas** — contagem de warnings e errors no log actual
-- **Limpar logs** — botoes para limpar Audit Log, App Log ou ambos
+- **Limpar App Log** — o Audit Log e so de acrescimo e nao pode ser limpo na aplicacao
 """)
 
 st.divider()
