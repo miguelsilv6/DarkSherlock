@@ -1,0 +1,94 @@
+# Protocolo da avaliação (dezembro de 2026)
+
+Fixado **antes** da recolha. Substitui por inteiro a avaliação de outubro de 2026: nenhum
+dado dessa avaliação é reutilizado. Qualquer desvio é registado em «Desvios», com data e
+motivo, e relatado no Capítulo 6.
+
+## 1. Versão e ambiente
+
+- DarkSherlock `v0.70`, pipeline 2.4 (*commit* `c93f58e`). Código e dependências não mudam
+  durante a recolha.
+- Contentor LXC Debian num servidor Proxmox partilhado, sem GPU. CPU, RAM, dependências,
+  hashes dos modelos e motores ativos ficam registados antes da primeira execução.
+- Modelo principal: Phi-3.5-mini (GGUF, Q4_K_M), executado na própria aplicação.
+
+## 2. Cenários
+
+Oito, os dois primeiros de cada domínio por ordem numérica, sem olhar a resultados:
+A1, A2, B1, B2, C1, C2, D1, D2.
+
+- A1, A2, B1, B2, C2, D1 e D2: casos públicos de `scenarios.public.json`.
+- C1: email sintético num domínio reservado (`.test`). É um controlo negativo: o resultado
+  correto é zero fontes.
+- A3 serve só de piloto e não entra em nenhum resultado.
+
+## 3. Quem faz o quê
+
+O autor executa o baseline manual e rotula as fontes. **Não há segundo revisor.** Por isso:
+
+- não se calcula concordância entre revisores;
+- a EQ-04 (qualidade dos relatórios) **não é avaliada**: o autor escreve os relatórios
+  manuais e não os pode avaliar às cegas. Só se faz se um revisor externo aceitar antes de
+  terminada a recolha;
+- as EQ-02 e EQ-03 são descritivas, sem teste de hipóteses.
+
+O autor desenvolveu a ferramenta e já conhecia estes casos: é uma ameaça à validade, a
+declarar.
+
+## 4. Recolha
+
+Ordem fixa: A1, B1, C1, D1, A2, B2, C2, D2. Se o tempo acabar, fica pelo menos um cenário
+por domínio.
+
+Para cada cenário:
+
+1. As três execuções do DarkSherlock são lançadas quando começa o baseline manual do mesmo
+   cenário, em máquinas diferentes.
+2. O baseline segue as cinco etapas, ferramentas e regras de `baseline_manual/README.md`
+   (Ahmia, Tor66 e The Deep Searches; até 20 fontes; sem LLM), uma vez por cenário, medido
+   com `baseline_helper.py`.
+3. O autor **não abre os resultados do DarkSherlock** antes de acabar todos os baselines.
+4. Interrupções durante uma etapa são anotadas. Não se corrigem tempos à mão.
+5. Uma execução falhada repete-se uma vez; as duas ficam registadas.
+
+A sensibilidade aos cinco modelos e as EQ-05 a EQ-07 correm à parte, com os mesmos oito
+cenários, fora das horas do baseline.
+
+## 5. Fonte relevante
+
+Página acessível cujo **conteúdo** trata da entidade ou do incidente da query e traz pelo
+menos uma informação útil à investigação: vítima, data, endereço, indicador técnico, amostra,
+oferta ou contacto. Não são relevantes: páginas que só repetem os termos, listas de ligações,
+burlas sem relação com o caso e páginas dos próprios motores. As que não abrem são
+«inacessíveis».
+
+As folhas não mostram que condição encontrou cada fonte. Pelo menos 24 horas depois, o autor
+volta a rotular 20 % das fontes, sorteadas, sem ver os primeiros rótulos. Reporta-se a
+concordância consigo próprio, que **não substitui** a de dois revisores.
+
+## 6. Análise
+
+| Questão | Medida | Tipo |
+|---|---|---|
+| EQ-01 | Tempo por cenário (média das 3 execuções contra o baseline) e *speedup* | Confirmatória: Wilcoxon emparelhado, unilateral, α = 0,05 |
+| EQ-02 | *Recall* relativo ao *pool* | Descritiva |
+| EQ-03 | P@20, R@20 e F1@20 | Descritiva |
+| EQ-04 | — | Não avaliada |
+| EQ-05 | Integridade dos hashes, determinismo e audit trail | Verificação direta |
+| EQ-06 | Motores indisponíveis, recolha com sucesso e falha induzida | Descritiva |
+| EQ-07 | Recusas por variante de prompt e modelo | Exploratória: McNemar |
+
+- A unidade de análise é o cenário. Com menos de seis cenários completos, a EQ-01 passa a
+  descritiva.
+- Todos os cenários completos são reportados, sejam os resultados favoráveis ou não.
+- O SHA-256 é calculado sobre o texto extraído, e não sobre o HTML original.
+
+## 7. Dados
+
+- Cópia diária, com hashes SHA-256, para fora do servidor.
+- Nada de `evaluation/ensaio/` (dados simulados) entra na análise. Antes de analisar,
+  confirma-se que nenhum ficheiro contém `ensaio-ficticio` nem datas de 2000-01-01.
+
+## Desvios
+
+(nenhum)
