@@ -38,12 +38,12 @@ A1, A2, B1, B2, C1, C2, D1, D2.
 
 ## 3. Quem faz o quê
 
-O autor executa o baseline manual e rotula as fontes. **Não há segundo revisor.** Por isso:
+O autor executa o baseline manual e rotula as fontes. **Não há segundo revisor das
+fontes.** Por isso:
 
 - não se calcula concordância entre revisores;
-- a EQ-04 (qualidade dos relatórios) **não é avaliada**: o autor escreve os relatórios
-  manuais e não os pode avaliar às cegas. Só se faz se um revisor externo aceitar antes de
-  terminada a recolha;
+- a EQ-04 (qualidade dos relatórios) é avaliada por **uma pessoa externa**, porque o autor
+  escreve os relatórios manuais e não os pode avaliar às cegas (secção 5.1);
 - as EQ-02 e EQ-03 são descritivas, sem teste de hipóteses.
 
 O autor desenvolveu a ferramenta e já conhecia estes casos: é uma ameaça à validade, a
@@ -98,6 +98,25 @@ As folhas não mostram que condição encontrou cada fonte. Pelo menos 24 horas 
 volta a rotular 20 % das fontes, sorteadas, sem ver os primeiros rótulos. Reporta-se a
 concordância consigo próprio, que **não substitui** a de dois revisores.
 
+### 5.1. Qualidade dos relatórios (EQ-04)
+
+- **Avaliador:** uma pessoa com experiência na área, que não participou no DarkSherlock e
+  aceitou a 28/12/2026, antes do primeiro cenário emparelhado. O perfil e a relação com o autor
+  são declarados na tese.
+- **Relatórios:** por cenário, o manual e o da **primeira** das três execuções do modelo
+  principal, sem escolha posterior.
+- **Sem evidência:** se essa execução não tiver evidência, o cenário sai da EQ-04 nas duas
+  condições, e a exclusão é relatada.
+- **Às cegas:** ordem aleatória, sem origem, metadados nem hashes (`eq04_review.py build`). O
+  avaliador não sabe que se comparam duas condições, não vê tempos, não usa IA e não fala das
+  notas com o autor antes de as entregar. Nas duas condições, as fontes citam-se como
+  `[FONTE N]`. O estilo pode ainda denunciar a origem: a cegueira é parcial.
+- **Rubrica (1 a 5):** correção técnica, auditabilidade, utilidade operacional e ausência de
+  *hallucinations*. Contam-se também as afirmações verificáveis e as que têm citação válida,
+  contra o texto das fontes entregue com cada relatório.
+- **Análise:** médias e diferenças por cenário. Sem teste de hipóteses e sem concordância,
+  porque há um só avaliador.
+
 ## 6. Análise
 
 | Questão | Medida | Tipo |
@@ -105,7 +124,7 @@ concordância consigo próprio, que **não substitui** a de dois revisores.
 | EQ-01 | Tempo por cenário (média das 3 execuções contra o baseline) e *speedup* | Confirmatória: Wilcoxon emparelhado, unilateral, α = 0,05 |
 | EQ-02 | *Recall* relativo ao *pool* | Descritiva |
 | EQ-03 | P@20, R@20 e F1@20 | Descritiva |
-| EQ-04 | — | Não avaliada |
+| EQ-04 | Rubrica de 1 a 5 e taxa de citação correta | Exploratória, um avaliador |
 | EQ-05 | Integridade dos hashes, determinismo e audit trail | Verificação direta |
 | EQ-06 | Motores indisponíveis, recolha com sucesso e falha induzida | Descritiva |
 | EQ-07 | Recusas por variante de prompt e modelo | Exploratória: McNemar |
@@ -123,4 +142,8 @@ concordância consigo próprio, que **não substitui** a de dois revisores.
 
 ## Desvios
 
-(nenhum)
+- **28/12/2026, antes do A1:** a EQ-04 passa de «não avaliada» a exploratória, por haver um
+  avaliador externo, possibilidade já prevista na versão inicial.
+- **28/12/2026, antes do A1:** ao consultar o estado da bateria, o autor viu os tempos e o
+  tamanho dos relatórios da EQ-07 para o Phi-3.5-mini em alguns cenários (entre eles A1, B2, C1 e
+  C2), e portanto se havia ou não evidência. Não viu fontes nem conteúdo.
