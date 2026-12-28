@@ -92,6 +92,20 @@ Valem do B1 ao D2. O A1 não se repete nem se corrige:
 - **Fecho da etapa 4:** o cronómetro para quando o último ficheiro fica guardado. O envio para a
   máquina e os hashes fazem-se a seguir, fora do tempo.
 
+### Regras precisadas depois do B1 (28/12/2026, antes do C1)
+
+Valem nos seis cenários seguintes:
+
+- **Cenário completo:** cinco etapas cronometradas, três execuções automáticas concluídas e um
+  relatório manual com as secções 2 a 5 preenchidas e excerto e relevância em cada fonte. Só os
+  cenários completos entram na EQ-01 e na EQ-04.
+- **Guião:** as etapas são conduzidas por `baseline_manual/cenario.sh`, que só para a etapa 5
+  quando o ficheiro guardado está completo, ou regista o cenário como incompleto. Verifica o
+  preenchimento, não a qualidade.
+- **Modelo do relatório:** URL, hash e hora de cada fonte são preenchidos pelo guião com o
+  cronómetro parado. Reduz o tempo manual, ou seja, não favorece o DarkSherlock.
+- **Motores:** usam-se os endereços .onion de `search.py`, no Tor Browser em *Safest*.
+
 Resultado do piloto, que não entra na análise: baseline manual 1719,5 s; DarkSherlock 1010,7 s
 (uma execução, na noite anterior).
 
@@ -169,3 +183,14 @@ concordância consigo próprio, que **não substitui** a de dois revisores.
 - **28/12/2026, A1:** o envio dos ficheiros e o hash global ficaram fora do tempo da etapa 4. A
   lista de fontes escolhidas foi corrigida antes dessa etapa, com o cronómetro parado: saiu um
   anúncio e um endereço reencaminhado foi trocado pelo do resultado.
+- **28/12/2026, A1:** o relatório manual guardado é o modelo por preencher. O autor indica que o
+  escreveu, mas o texto não foi encontrado até à data. Sem relatório, os 1250,0 s da etapa 5 não
+  são tempo de redação verificável, e o A1 conta como incompleto.
+- **28/12/2026, B1:** o relatório manual ficou incompleto (só a secção 3 tem texto), com 168,9 s na
+  etapa 5. O B1 conta como incompleto.
+- **28/12/2026, A1 e B1:** não se repetem, porque o autor já conhece as fontes. Os tempos são
+  publicados, mas ficam fora da EQ-01 e da EQ-04. As listas de fontes mantêm-se nas EQ-02 e EQ-03.
+  Esta regra substitui a apresentação da EQ-01 com e sem o A1. Restam seis cenários, o mínimo para
+  o teste. A decisão foi tomada sem ver os resultados do DarkSherlock.
+- **28/12/2026, B1:** as páginas de resultados do Ahmia e do Tor66 vieram dos sites `ahmia.fi` e
+  `www.tor66.net`, e não dos .onion que a ferramenta usa.
