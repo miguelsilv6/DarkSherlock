@@ -80,6 +80,18 @@ O piloto (A3) mostrou pontos por definir. Valem por igual nos oito cenários:
 - **Leitura:** a leitura atenta das fontes é feita com o cronómetro a contar (etapa 4 ou 5).
 - **Recursos:** contentor com 8 núcleos e 8 GB de RAM, sem alterações até ao fim da recolha.
 
+### Regras precisadas depois do A1 (28/12/2026, antes do B1)
+
+Valem do B1 ao D2. O A1 não se repete nem se corrige:
+
+- **Texto a recolher (etapa 4):** todo o texto da página aberta (selecionar tudo e copiar), e não
+  só o título ou um excerto. «Texto relevante», no README, deixava a quantidade ao critério do
+  autor. Não se copiam dados pessoais de vítimas; a omissão é assinalada com `[omitido]`.
+- **Anúncios:** os resultados identificados como anúncio pelo motor não se escolhem.
+- **Endereço citado na descrição de um resultado:** não é uma fonte; conta o do resultado.
+- **Fecho da etapa 4:** o cronómetro para quando o último ficheiro fica guardado. O envio para a
+  máquina e os hashes fazem-se a seguir, fora do tempo.
+
 Resultado do piloto, que não entra na análise: baseline manual 1719,5 s; DarkSherlock 1010,7 s
 (uma execução, na noite anterior).
 
@@ -147,3 +159,13 @@ concordância consigo próprio, que **não substitui** a de dois revisores.
 - **28/12/2026, antes do A1:** ao consultar o estado da bateria, o autor viu os tempos e o
   tamanho dos relatórios da EQ-07 para o Phi-3.5-mini em alguns cenários (entre eles A1, B2, C1 e
   C2), e portanto se havia ou não evidência. Não viu fontes nem conteúdo.
+- **28/12/2026, A1:** na etapa 4 foram guardados textos muito curtos (10 fontes, 1843 bytes no
+  total; cinco com menos de 70 bytes), na maioria títulos ou primeiras linhas. O tempo da etapa
+  (190,6 s) pode por isso estar abaixo do que daria a recolha integral. A EQ-01 é apresentada com
+  e sem o A1.
+- **28/12/2026, A1:** o texto integral das mesmas páginas é guardado depois de fechado o cenário,
+  sem cronómetro e em pasta à parte (`A1_integral`), só para o avaliador da EQ-04 poder verificar
+  as afirmações. O relatório, os ficheiros originais e os tempos não mudam.
+- **28/12/2026, A1:** o envio dos ficheiros e o hash global ficaram fora do tempo da etapa 4. A
+  lista de fontes escolhidas foi corrigida antes dessa etapa, com o cronómetro parado: saiu um
+  anúncio e um endereço reencaminhado foi trocado pelo do resultado.
