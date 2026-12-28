@@ -65,6 +65,24 @@ Para cada cenário:
 4. Interrupções durante uma etapa são anotadas. Não se corrigem tempos à mão.
 5. Uma execução falhada repete-se uma vez; as duas ficam registadas.
 
+### Regras precisadas depois do piloto (28/12/2026, antes do primeiro cenário)
+
+O piloto (A3) mostrou pontos por definir. Valem por igual nos oito cenários:
+
+- **Pesquisa (etapa 2):** a mesma pesquisa é lançada nos três motores em paralelo. O cronómetro
+  arranca antes da primeira e para quando a última página carrega. Só conta a primeira página
+  de cada motor, até 20 resultados.
+- **Página que não abre:** espera de um minuto, uma nova tentativa e segue-se em frente.
+- **Lista de fontes para as EQ-02/03:** preenchida entre as etapas 3 e 4, **com o cronómetro
+  parado**, porque serve a avaliação e não a investigação. É extraída das páginas de resultados
+  guardadas; o autor só indica quais escolheu.
+- **Endereço de uma fonte:** o que consta da página de resultados, mesmo que o site reencaminhe.
+- **Leitura:** a leitura atenta das fontes é feita com o cronómetro a contar (etapa 4 ou 5).
+- **Recursos:** contentor com 8 núcleos e 8 GB de RAM, sem alterações até ao fim da recolha.
+
+Resultado do piloto, que não entra na análise: baseline manual 1719,5 s; DarkSherlock 1010,7 s
+(uma execução, na noite anterior).
+
 A sensibilidade aos cinco modelos e as EQ-05 a EQ-07 correm à parte, com os mesmos oito
 cenários, fora das horas do baseline.
 
