@@ -49,6 +49,11 @@ Decisões de operacionalização (documentar na metodologia):
     comparação continuar emparelhada): não tem afirmações nem citações para a
     rubric. A exclusão fica em key.json ("excluded_no_evidence") e no resumo;
     esses cenários são analisados em true_negatives.py.
+  - Com --single-reviewer (o caso do PROTOCOLO.md, secção 5.1) só é criada a pasta do
+    avaliador A, e a análise é descritiva: sem concordância e sem teste de hipóteses.
+  - --scenarios indica os cenários completos; sem essa opção, entram todos.
+  - A evidência tem o mesmo formato nas duas condições ([FONTE N], sem URL nem nome do
+    ficheiro), para não denunciar a origem do relatório.
 
 Uso:
     python evaluation/eq04_review.py build \\
@@ -319,16 +324,17 @@ def read_manual(manual_dir: Path, scenario: str) -> dict | None:
 
 
 def evidence_darksherlock(scraped: dict) -> str:
-    parts = ["# Evidência — texto integral das fontes raspadas\n"]
-    for i, (url, text) in enumerate(scraped.items(), 1):
-        parts.append(f"\n---\n\n## [FONTE {i}]\nURL: {url}\n\n{text}\n")
+    parts = ["# Evidência — texto das fontes\n"]
+    for i, text in enumerate(scraped.values(), 1):
+        parts.append(f"\n---\n\n## [FONTE {i}]\n\n{text}\n")
     return "".join(parts)
 
 
 def evidence_manual(sources: dict) -> str:
-    parts = ["# Evidência — texto das fontes recolhidas\n"]
-    for name, text in sources.items():
-        parts.append(f"\n---\n\n## Ficheiro: {name}\n\n{text}\n")
+    parts = ["# Evidência — texto das fontes\n"]
+    for i, (name, text) in enumerate(sources.items(), 1):
+        m = re.search(r"\d+", name)  # fonte03.txt é a [FONTE 3], mesmo que falte a 2
+        parts.append(f"\n---\n\n## [FONTE {int(m.group()) if m else i}]\n\n{text}\n")
     return "".join(parts)
 
 
@@ -336,7 +342,8 @@ INSTRUCTIONS = """# Instruções de revisão (EQ-04)
 
 Vais avaliar {n} relatórios de investigação (R01 ... R{n:02d}), em **ordem
 aleatória** e **sem saber como foram produzidos**. Não tentes descobrir a
-origem e não discutas as pontuações com o outro revisor antes de terminarem.
+origem, não uses ferramentas de IA e não discutas as pontuações com ninguém antes
+de as entregares.
 
 ## Material
 - `reports/Rxx.md` — o relatório a avaliar.
@@ -383,7 +390,12 @@ def cmd_build(args) -> int:
         return 2
     manual_dir = Path(args.manual_dir)
     items, problems, excluded = [], [], {}
-    for sc in SCENARIO_IDS:
+    wanted = [s.strip().upper() for s in args.scenarios.split(",")] if args.scenarios else SCENARIO_IDS
+    unknown = set(wanted) - set(SCENARIO_IDS)
+    if unknown:
+        print(f"ERRO: cenários desconhecidos: {', '.join(sorted(unknown))}.")
+        return 2
+    for sc in wanted:
         if sc in ds:
             summary, had_banner = strip_darksherlock_banners(ds[sc]["data"]["summary"])
             if is_no_evidence(summary) and args.exclude_no_evidence:
@@ -437,14 +449,16 @@ def cmd_build(args) -> int:
         key[rid].update({k: it[k] for k in ("n_candidate_runs", "had_quality_banner") if k in it})
         it["rid"] = rid
 
+    reviewers = ("A",) if args.single_reviewer else ("A", "B")
     (out / "private").mkdir(parents=True, exist_ok=True)
     (out / "private" / "key.json").write_text(
         json.dumps({"seed": args.seed, "model": args.model, "run_rule": args.run_rule, "since": args.since,
                     "pipeline_versions": sorted({versions.version_of(c["data"]) for c in ds.values()}),
-                    "excluded_no_evidence": excluded, "reports": key}, ensure_ascii=False, indent=2), encoding="utf-8")
+                    "excluded_no_evidence": excluded, "single_reviewer": args.single_reviewer,
+                    "reports": key}, ensure_ascii=False, indent=2), encoding="utf-8")
 
     rubric_txt = "\n".join(f"- **{DIM_LABELS[d]}** (`{d}`): {RUBRIC[d]}" for d in DIMENSIONS)
-    for reviewer in ("A", "B"):
+    for reviewer in reviewers:
         rdir = out / f"reviewer_{reviewer}"
         (rdir / "reports").mkdir(parents=True, exist_ok=True)
         (rdir / "evidence").mkdir(parents=True, exist_ok=True)
@@ -464,7 +478,7 @@ def cmd_build(args) -> int:
 
     n_ds = sum(1 for it in items if it["condition"] == "DarkSherlock")
     print(f"{n} relatórios anonimizados ({n_ds} DarkSherlock, {n - n_ds} manual), seed={args.seed}.")
-    print(f"Pastas para os revisores: {out}/reviewer_A e {out}/reviewer_B (cada uma com a sua ordem).")
+    print(f"Pastas para os revisores em {out}: {', '.join(f'reviewer_{r}' for r in reviewers)}.")
     print(f"Chave (NÃO partilhar): {out}/private/key.json")
     for it in items:
         if it["condition"] == "DarkSherlock":
@@ -537,13 +551,16 @@ def read_reconciliation(path: Path) -> dict[tuple[str, str], int]:
     return out
 
 
-def compute(key: dict, A: dict, B: dict, recon: dict, allow_unresolved: bool) -> dict:
+def compute(key: dict, A: dict, B: dict | None, recon: dict, allow_unresolved: bool) -> dict:
+    """B=None: avaliador único — as pontuações finais são as dele e não há concordância."""
     ids = sorted(key)
+    reviewers = [("A", A)] + ([("B", B)] if B is not None else [])
     final: dict[str, dict[str, float]] = {rid: {} for rid in ids}
     divergences = []
     for rid in ids:
         for d in DIMENSIONS:
-            a, b = A[rid][d], B[rid][d]
+            a = A[rid][d]
+            b = a if B is None else B[rid][d]
             if abs(a - b) >= DIVERGENCE_MIN:
                 divergences.append({"id": rid, "dimension": d, "score_A": a, "score_B": b,
                                     "score_final": recon.get((rid, d), "")})
@@ -555,7 +572,7 @@ def compute(key: dict, A: dict, B: dict, recon: dict, allow_unresolved: bool) ->
         raise ValueError(f"{len(unresolved)} divergência(s) (> 1 ponto) por reconciliar.")
 
     agreement = {}
-    for d in DIMENSIONS:
+    for d in DIMENSIONS if B is not None else []:
         a = [A[r][d] for r in ids]
         b = [B[r][d] for r in ids]
         agreement[d] = {
@@ -563,24 +580,25 @@ def compute(key: dict, A: dict, B: dict, recon: dict, allow_unresolved: bool) ->
             "exact": sum(1 for x, y in zip(a, b) if x == y) / len(ids),
             "within1": sum(1 for x, y in zip(a, b) if abs(x - y) <= 1) / len(ids),
         }
-    all_a = [A[r][d] for r in ids for d in DIMENSIONS]
-    all_b = [B[r][d] for r in ids for d in DIMENSIONS]
-    agreement["global"] = {
-        "kappa_w": weighted_kappa(all_a, all_b),
-        "exact": sum(1 for x, y in zip(all_a, all_b) if x == y) / len(all_a),
-        "within1": sum(1 for x, y in zip(all_a, all_b) if abs(x - y) <= 1) / len(all_a),
-    }
+    if B is not None:
+        all_a = [A[r][d] for r in ids for d in DIMENSIONS]
+        all_b = [B[r][d] for r in ids for d in DIMENSIONS]
+        agreement["global"] = {
+            "kappa_w": weighted_kappa(all_a, all_b),
+            "exact": sum(1 for x, y in zip(all_a, all_b) if x == y) / len(all_a),
+            "within1": sum(1 for x, y in zip(all_a, all_b) if abs(x - y) <= 1) / len(all_a),
+        }
 
     per_report = []
     for rid in ids:
         dims = final[rid]
         overall = _mean(list(dims.values())) if all(not math.isnan(v) for v in dims.values()) else float("nan")
         rec = {"id": rid, "scenario": key[rid]["scenario"], "condition": key[rid]["condition"], **dims, "overall": overall}
-        for who, S in (("A", A), ("B", B)):
+        for who, S in reviewers:
             ver, val = S[rid]["afirmacoes_verificaveis"], S[rid]["afirmacoes_citacao_valida"]
             rec[f"verif_{who}"], rec[f"valid_{who}"] = ver, val
             rec[f"cit_rate_{who}"] = val / ver if ver else float("nan")
-        rec["cit_rate"] = _mean([rec["cit_rate_A"], rec["cit_rate_B"]])
+        rec["cit_rate"] = _mean([rec[f"cit_rate_{who}"] for who, _ in reviewers])
         per_report.append(rec)
     return {"final": final, "divergences": divergences, "unresolved": unresolved,
             "agreement": agreement, "per_report": per_report}
@@ -588,6 +606,7 @@ def compute(key: dict, A: dict, B: dict, recon: dict, allow_unresolved: bool) ->
 
 def render_summary(res: dict, key_meta: dict) -> str:
     rows = res["per_report"]
+    single = not res["agreement"]
     L = ["# EQ-04 — qualidade analítica (revisão cega, rubric Likert 1–5)\n"]
     L.append(f"Execução do DarkSherlock por cenário: regra `{key_meta.get('run_rule')}` "
              f"(modelo `{key_meta.get('model')}`, desde {key_meta.get('since')}). "
@@ -598,16 +617,19 @@ def render_summary(res: dict, key_meta: dict) -> str:
                  f"{', '.join(sorted(excl))} ({len(excl)}). Ver a tabela de verdadeiros negativos "
                  "(`true_negatives.py`).\n")
 
-    L.append("## Concordância entre os dois revisores (pontuações brutas)\n")
-    L.append("| Dimensão | κ ponderado (linear) | Concordância exata | Diferença ≤ 1 |")
-    L.append("|---|---|---|---|")
-    for d in DIMENSIONS + ["global"]:
-        a = res["agreement"][d]
-        name = DIM_LABELS.get(d, "**Global (4 dimensões)**")
-        L.append(f"| {name} | {_fmt(a['kappa_w'])} | {a['exact'] * 100:.0f} % | {a['within1'] * 100:.0f} % |")
-    n_div = len(res["divergences"])
-    L.append(f"\nDivergências > 1 ponto: {n_div} de {len(rows) * len(DIMENSIONS)} pontuações"
-             f" ({len(res['unresolved'])} por reconciliar).\n")
+    if single:
+        L.append("Um só avaliador: análise descritiva, sem concordância entre revisores e sem teste de hipóteses.\n")
+    else:
+        L.append("## Concordância entre os dois revisores (pontuações brutas)\n")
+        L.append("| Dimensão | κ ponderado (linear) | Concordância exata | Diferença ≤ 1 |")
+        L.append("|---|---|---|---|")
+        for d in DIMENSIONS + ["global"]:
+            a = res["agreement"][d]
+            name = DIM_LABELS.get(d, "**Global (4 dimensões)**")
+            L.append(f"| {name} | {_fmt(a['kappa_w'])} | {a['exact'] * 100:.0f} % | {a['within1'] * 100:.0f} % |")
+        n_div = len(res["divergences"])
+        L.append(f"\nDivergências > 1 ponto: {n_div} de {len(rows) * len(DIMENSIONS)} pontuações"
+                 f" ({len(res['unresolved'])} por reconciliar).\n")
 
     L.append("## Pontuação final por dimensão e condição (média ± desvio-padrão entre relatórios)\n")
     L.append("| Dimensão | DarkSherlock | Manual | Diferença (DS − manual)* |")
@@ -624,32 +646,35 @@ def render_summary(res: dict, key_meta: dict) -> str:
         L.append(f"| {name} | {cells[0]} | {cells[1]} | {_fmt_ms(diffs)} |")
     L.append("\n*Diferença emparelhada por cenário; descritiva (sem hipótese pré-especificada para a comparação direta).\n")
 
-    L.append("## Teste de H1 (DarkSherlock): média > 3 (t de Student unilateral, μ₀ = 3)\n")
-    L.append("| Medida | n | Média | DP | t | gl | p (unilateral) | d de Cohen |")
-    L.append("|---|---|---|---|---|---|---|---|")
-    for d in ["overall"] + DIMENSIONS:
-        vals = [r[d] for r in by_cond["DarkSherlock"] if not math.isnan(r[d])]
-        t = one_sample_t(vals, 3.0, "greater")
-        name = "**Global (H1 principal)**" if d == "overall" else DIM_LABELS[d]
-        L.append(f"| {name} | {t['n']} | {_fmt(t['mean'])} | {_fmt(t['sd'])} | {_fmt(t['t'])} | {t['df']} | "
-                 f"{_fmt_p(t['p'])} | {_fmt(t['d'])} |")
-    L.append("\nO teste global é o da hipótese do Capítulo 6; os quatro testes por dimensão são exploratórios "
-             "(sem correção para comparações múltiplas). A escala Likert é ordinal e n é pequeno: interpretar com cautela.\n")
+    if not single:
+        L.append("## Teste de H1 (DarkSherlock): média > 3 (t de Student unilateral, μ₀ = 3)\n")
+        L.append("| Medida | n | Média | DP | t | gl | p (unilateral) | d de Cohen |")
+        L.append("|---|---|---|---|---|---|---|---|")
+        for d in ["overall"] + DIMENSIONS:
+            vals = [r[d] for r in by_cond["DarkSherlock"] if not math.isnan(r[d])]
+            t = one_sample_t(vals, 3.0, "greater")
+            name = "**Global (H1 principal)**" if d == "overall" else DIM_LABELS[d]
+            L.append(f"| {name} | {t['n']} | {_fmt(t['mean'])} | {_fmt(t['sd'])} | {_fmt(t['t'])} | {t['df']} | "
+                     f"{_fmt_p(t['p'])} | {_fmt(t['d'])} |")
+        L.append("\nO teste global é o da hipótese do Capítulo 6; os quatro testes por dimensão são exploratórios "
+                 "(sem correção para comparações múltiplas). A escala Likert é ordinal e n é pequeno: interpretar com cautela.\n")
 
     L.append("## Taxa de citação correta e taxa de hallucinations\n")
     L.append("Taxa de hallucinations = 1 − taxa de citação correta (definição do relatório); inclui afirmações "
-             "sem qualquer referência. Média dos dois revisores.\n")
-    L.append("| Condição | Citação correta (média por relatório) | Hallucinations | Citação correta (revisor A, agregado) | (revisor B, agregado) |")
-    L.append("|---|---|---|---|---|")
+             "sem qualquer referência." + ("" if single else " Média dos dois revisores.") + "\n")
+    who_cols = ("A",) if single else ("A", "B")
+    L.append("| Condição | Citação correta (média por relatório) | Hallucinations | "
+             + " | ".join(f"Citação correta (revisor {w}, agregado)" for w in who_cols) + " |")
+    L.append("|---|---|---|" + "---|" * len(who_cols))
     for c in CONDITIONS:
         rs = by_cond[c]
         mean_rate = _mean([r["cit_rate"] for r in rs])
         agg = []
-        for who in ("A", "B"):
+        for who in who_cols:
             ver = sum(r[f"verif_{who}"] for r in rs)
             val = sum(r[f"valid_{who}"] for r in rs)
             agg.append(f"{val / ver * 100:.1f} % ({val}/{ver})" if ver else "—")
-        L.append(f"| {c} | {_fmt(mean_rate * 100, 1)} % | {_fmt((1 - mean_rate) * 100, 1)} % | {agg[0]} | {agg[1]} |")
+        L.append(f"| {c} | {_fmt(mean_rate * 100, 1)} % | {_fmt((1 - mean_rate) * 100, 1)} % | {' | '.join(agg)} |")
 
     L.append("\n## Relatórios por cenário\n")
     L.append("| Cenário | Condição | Correção | Auditab. | Utilidade | Sem halluc. | Global | Citação correta |")
@@ -675,7 +700,7 @@ def cmd_analyze(args) -> int:
     ids = set(key)
     try:
         A = read_scores(out / "reviewer_A" / "scores_A.csv", "A", ids)
-        B = read_scores(out / "reviewer_B" / "scores_B.csv", "B", ids)
+        B = None if meta.get("single_reviewer") else read_scores(out / "reviewer_B" / "scores_B.csv", "B", ids)
         recon = read_reconciliation(out / "divergences.csv")
         res = compute(key, A, B, recon, args.allow_unresolved)
     except (ValueError, FileNotFoundError) as e:
@@ -733,6 +758,10 @@ def main() -> int:
     b.add_argument("--exclude-no-evidence", action="store_true",
                    help="Exclui os cenários cujo relatório do DarkSherlock escolhido é um relatório sem evidência "
                         "(as duas condições); a exclusão fica registada na chave e no resumo.")
+    b.add_argument("--scenarios", default=None,
+                   help="IDs completos segundo o PROTOCOLO.md, separados por vírgulas (default: todos).")
+    b.add_argument("--single-reviewer", action="store_true",
+                   help="Um só avaliador (PROTOCOLO.md, secção 5.1): análise descritiva, sem concordância nem teste.")
     b.add_argument("--force", action="store_true", help="Reconstrói mesmo que já exista uma chave (invalida as folhas).")
     b.set_defaults(func=cmd_build)
 

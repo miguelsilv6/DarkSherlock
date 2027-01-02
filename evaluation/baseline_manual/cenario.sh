@@ -43,6 +43,8 @@ case "$S" in
   B2) Q='Ragnar Locker TAP Air Portugal';;
   C2) Q='LinkedIn scraped data 700 million';;
   D2) Q='Toyota T-Connect access key leak';;
+  B3) Q='SmokeLoader malware';;
+  D3) Q='Lapsus$ Impresa leak';;
   *) morre "cenário desconhecido: $S";;
 esac
 case "$DE" in 1|2|3|p|4|5) ;; *) morre "etapa desconhecida: $DE";; esac
@@ -70,7 +72,7 @@ etapa1() {
     maq "pgrep -f '[r]un_scenarios.py' > /dev/null" && morre "ainda há execuções automáticas a correr. Espere que acabem."
     maq "cd DarkSherlock && nohup .venv/bin/python evaluation/run_scenarios.py --scenarios $S --runs 3 --model 'Phi-3.5-mini (embutido, médio)' > ~/auto_$S.log 2>&1 < /dev/null &"
     sleep "${DS_ESPERA:-5}"
-    maq "pgrep -f '[r]un_scenarios.py' > /dev/null" || morre "as execuções automáticas não arrancaram. Não comece; envie-me esta mensagem."
+    maq "pgrep -f '[r]un_scenarios.py' > /dev/null" || { maq "mv auto_$S.log auto_$S.falhou.\$(date +%s).log"; morre "as execuções automáticas não arrancaram. Não comece; envie-me esta mensagem."; }
     echo "Execuções automáticas lançadas."
   fi
   diz "Etapa 1: decidir as palavras. Query: $Q"
@@ -113,7 +115,7 @@ pausa() {
   done
   maq "mkdir -p $R/reports && cp $S/manual_sources_$S.csv $R/reports/" || morre "não copiei o CSV"
   t=$(grep -c onion "$P/escolhidos.txt")
-  for f in $(seq 1 "$t"); do touch "$P/sources/$(printf 'fonte%02d.txt' "$f")"; done
+  for ((f=1; f<=t; f++)); do touch "$P/sources/$(printf 'fonte%02d.txt' "$f")"; done
   echo "$t ficheiro(s) de fonte criado(s)."
 }
 etapa4() {

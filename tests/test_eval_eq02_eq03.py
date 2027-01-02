@@ -108,3 +108,33 @@ def test_prelabel_and_model_filter(tmp_path):
     r = sh("build", "--scenario", "A1", "--darksherlock", str(inv / "eval_A1_*.json"), "--manual",
            str(tmp_path / "manual_sources_A1.csv"), "--out", str(tmp_path / "gt3"), "--model", "Inexistente")
     assert r.returncode == 1 and "Inexistente" in r.stdout
+
+
+def test_single_reviewer(tmp_path):
+    inv, gt = tmp_path / "inv", tmp_path / "gt"
+    inv.mkdir()
+    run = _run_json("M", range(1, 11), [U(1), U(2)])
+    run["search_results"][0]["found_by"] = ["Ahmia", "E"]
+    json.dump(run, open(inv / "eval_A1_20261229_100000.json", "w"))
+    (tmp_path / "manual_sources_A1.csv").write_text(f"url,title,engine,selected\n{U(1)},x,Ahmia,1\n", encoding="utf-8")
+    build = ("build", "--scenario", "A1", "--darksherlock", str(inv / "eval_*.json"), "--manual",
+             str(tmp_path / "manual_sources_A1.csv"), "--out", str(gt), "--model", "M")
+    r = sh(*build, "--single-reviewer")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not (gt / "review_A1_B.csv").exists()
+    assert len(list(csv.DictReader(open(gt / "recheck_A1.csv", encoding="utf-8-sig")))) == 2   # 20 % de 10
+    assert sh(*build).returncode == 1                                                           # não mistura os modos
+    relev = {m.normalize_url(U(i)) for i in (1, 2)}
+    fill(gt / "review_A1_A.csv", lambda u: "relevant" if u in relev else "not_relevant")
+    args = ("analyze", "--ground-truth", str(gt), "--investigations", str(inv / "eval_*.json"),
+            "--manual-dir", str(tmp_path), "--model", "M")
+    r = sh(*args)
+    assert r.returncode == 1 and "sem rótulo" in r.stdout      # a segunda ronda ainda não foi feita
+    fill(gt / "recheck_A1.csv", lambda u: "inaccessible")      # discorda de tudo: não muda os rótulos finais
+    r = sh(*args)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "consigo próprio" in r.stdout and "entre revisores (κ" not in r.stdout
+    assert "| A1 | 2 | 1.00 (1) | 0.50 | 0.50 |" in r.stdout   # recall: todos os motores, só os do baseline, manual
+    (gt / "review_A1_B.csv").write_bytes((gt / "review_A1_A.csv").read_bytes())
+    r = sh(*args)
+    assert r.returncode == 1 and "ou há dois revisores ou há um" in r.stdout

@@ -148,6 +148,25 @@ submeter" em todas as páginas. Com os dados reais, o mesmo script (sem `--ensai
 python evaluation/rascunho_cap6.py --first-table 13
 ```
 
+## Análise segundo o PROTOCOLO.md (um só revisor)
+
+Só depois de todos os baselines. `IDS` leva apenas os cenários completos (relatório manual
+preenchido e três execuções concluídas), separados por vírgulas:
+
+```bash
+IDS=...
+M="Phi-3.5-mini (embutido, médio)"
+python evaluation/tabela13.py --model "$M" --since 20261228 --pipeline-version 2.4 --scenarios "$IDS"
+# por cenário, A1 e B1 incluídos (as listas de fontes deles contam para as EQ-02 e EQ-03):
+python evaluation/eq02_eq03.py build --single-reviewer --scenario C1 --darksherlock "investigations/eval_C1_*.json" --manual evaluation/baseline_manual/reports/manual_sources_C1.csv --model "$M" --since 20261228 --pipeline-version 2.4
+python evaluation/eq02_eq03.py analyze --investigations "investigations/eval_*.json" --manual-dir evaluation/baseline_manual/reports --model "$M" --since 20261228 --pipeline-version 2.4
+python evaluation/eq04_review.py build --single-reviewer --exclude-no-evidence --scenarios "$IDS" --investigations "investigations/eval_*.json" --model "$M" --since 20261228 --pipeline-version 2.4
+python evaluation/eq04_review.py analyze
+```
+
+A fase `analyze` de `run_battery.py` cria folhas para dois revisores: não a uses para isto.
+Nunca copies uma folha de um revisor para a do outro: o κ daria 1 e seria falso.
+
 ## Cenários sem evidência (EQ-04 e verdadeiros negativos)
 
 Quando a execução do DarkSherlock escolhida para um cenário termina num relatório sem

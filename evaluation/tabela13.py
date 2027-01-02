@@ -30,11 +30,17 @@ Decisões de operacionalização (documentar na metodologia):
     data) e avisa-se.
   - No baseline, se uma etapa tiver mais de um registo, vale o ÚLTIMO e avisa-se;
     um cenário só entra na comparação com as 5 etapas registadas.
+  - --scenarios indica os cenários completos segundo o PROTOCOLO.md. As cinco etapas
+    cronometradas não chegam: o relatório manual também tem de estar preenchido. Os
+    restantes com dados aparecem na tabela como excluídos e não entram em mais nada.
+  - Speedup global: média geométrica com IC 95 % (t de Student sobre os logaritmos).
+  - Com menos de 6 pares não se calcula o valor de p.
   - O teste emparelha, por cenário, a média do DarkSherlock com o tempo único do
     baseline (n = n.º de cenários completos).
 
 Uso:
-    python evaluation/tabela13.py --model "Phi-3.5-mini (embutido, médio)" --since 20261009
+    python evaluation/tabela13.py --model "Phi-3.5-mini (embutido, médio)" --since 20261228 \
+        --scenarios <IDs dos cenários completos, separados por vírgulas>
 """
 
 from __future__ import annotations
@@ -51,6 +57,7 @@ import sys
 from pathlib import Path
 
 import versions
+from eq04_review import t_sf
 
 BASE = Path(__file__).resolve().parent
 DOMAINS = {"A": "Threat Intel", "B": "Ransomware/Malware", "C": "Identidade Pessoal", "D": "Espionagem Corporativa"}
@@ -62,6 +69,7 @@ STAGES = [  # (n.º manual, nome, coluna no raw_runs)
     (4, "Recolha / raspagem", "scrape_ms"),
     (5, "Redação / relatório", "generate_summary_ms"),
 ]
+MIN_PAIRS = 6  # PROTOCOLO.md, secção 6: com menos cenários completos, a EQ-01 é só descritiva
 
 
 # ---------------------------------------------------------------------------
@@ -112,6 +120,20 @@ def wilcoxon_signed_rank(diffs: list[float], alternative: str = "less") -> dict:
     else:
         p = min(1.0, 2 * min(p_le, p_ge))
     return {"n": n, "w_plus": w_plus, "w_total": total, "p": p}
+
+
+def geometric_mean_ci(values: list[float], conf: float = 0.95) -> tuple[float, float, float]:
+    """(média geométrica, limite inferior, limite superior), com t de Student sobre os logaritmos."""
+    logs = [math.log(x) for x in values]
+    m, n = statistics.mean(logs), len(logs)
+    if n < 2:
+        return math.exp(m), float("nan"), float("nan")
+    lo, hi = 0.0, 1e4  # quantil t por bisseção: t_sf é decrescente
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if t_sf(mid, n - 1) > (1 - conf) / 2 else (lo, mid)
+    half = hi * statistics.stdev(logs) / math.sqrt(n)
+    return math.exp(m), math.exp(m - half), math.exp(m + half)
 
 
 def _mean(v):
@@ -218,10 +240,13 @@ def load_baseline(path: Path):
 # ---------------------------------------------------------------------------
 # Relatório
 # ---------------------------------------------------------------------------
-def build(ds: dict, base: dict) -> dict:
+def build(ds: dict, base: dict, scenarios: list[str] | None = None) -> dict:
     per = []
     for sc in SCENARIO_IDS:
         rows = ds.get(sc, [])
+        included = scenarios is None or sc in scenarios
+        if not included and not rows and sc not in base:
+            continue
         times = [float(r["total_ms"]) / 1000 for r in rows]
         stage_means = {}
         for n, _, col in STAGES:
@@ -232,7 +257,7 @@ def build(ds: dict, base: dict) -> dict:
         b_total = sum(b[n] for n, _, _ in STAGES) if complete else float("nan")
         mean = _mean(times)
         per.append({
-            "scenario": sc, "domain": DOMAINS[sc[0]], "n": len(times), "ds_mean": mean, "ds_sd": _sd(times),
+            "scenario": sc, "included": included, "domain": DOMAINS[sc[0]], "n": len(times), "ds_mean": mean, "ds_sd": _sd(times),
             "baseline": b_total, "baseline_complete": complete, "stage_ds": stage_means,
             "stage_base": {n: b.get(n, float("nan")) for n, _, _ in STAGES},
             "speedup": (b_total / mean) if (complete and times and mean > 0) else float("nan"),
@@ -250,24 +275,29 @@ def render(res: dict, meta: dict, warnings: list[str]) -> str:
     L.append("|---|---|---|---|---|---|")
     for p in per:
         b = _fmt(p["baseline"]) if p["baseline_complete"] else "*por completar*"
-        L.append(f"| {p['scenario']} | {p['n']} | {_fmt(p['ds_mean'])} | {_fmt(p['ds_sd'])} | {b} | {_fmt(p['speedup'], 2)} |")
-    paired = [p for p in per if p["baseline_complete"] and p["n"] > 0]
+        name = p["scenario"] + ("" if p["included"] else " (excluído)")
+        L.append(f"| {name} | {p['n']} | {_fmt(p['ds_mean'])} | {_fmt(p['ds_sd'])} | {b} | {_fmt(p['speedup'], 2)} |")
+    paired = [p for p in per if p["included"] and p["baseline_complete"] and p["n"] > 0]
     sp = [p["speedup"] for p in paired]
     if sp:
-        gm = math.exp(statistics.mean(math.log(x) for x in sp if x > 0))
+        gm, lo, hi = geometric_mean_ci(sp)
         L.append(f"| **Global (n = {len(paired)})** | — | {_fmt(_mean([p['ds_mean'] for p in paired]))} | "
                  f"{_fmt(_sd([p['ds_mean'] for p in paired]))} | {_fmt(_mean([p['baseline'] for p in paired]))} | "
-                 f"mediana {_fmt(statistics.median(sp), 2)} · média geom. {_fmt(gm, 2)} |")
+                 f"mediana {_fmt(statistics.median(sp), 2)} · média geom. {_fmt(gm, 2)} (IC 95 %: {_fmt(lo, 2)}–{_fmt(hi, 2)}) |")
     L.append("\nO DP é entre execuções do mesmo cenário (DarkSherlock); o baseline é um valor único por cenário. "
              "O global é a média das médias por cenário. Tempos médios em horas: "
              f"DarkSherlock {_hms(_mean([p['ds_mean'] for p in paired]))}, "
              f"baseline {_hms(_mean([p['baseline'] for p in paired]))}." if paired else "")
 
+    if any(not p["included"] for p in per):
+        L.append("\nOs cenários excluídos são mostrados por transparência e não entram na linha global, "
+                 "nas tabelas seguintes nem no teste (ver os motivos no PROTOCOLO.md).")
+
     L.append("\n## Speedup por domínio\n")
     L.append("| Domínio | Cenários completos | Speedup — mediana (×) | Speedup — mín.–máx. (×) |")
     L.append("|---|---|---|---|")
     for letter, name in DOMAINS.items():
-        s = [p["speedup"] for p in per if p["scenario"][0] == letter and not math.isnan(p["speedup"])]
+        s = [p["speedup"] for p in paired if p["scenario"][0] == letter and not math.isnan(p["speedup"])]
         L.append(f"| {name} | {len(s)} | {_fmt(statistics.median(s), 2) if s else '—'} | "
                  f"{(_fmt(min(s), 2) + '–' + _fmt(max(s), 2)) if s else '—'} |")
 
@@ -280,17 +310,14 @@ def render(res: dict, meta: dict, warnings: list[str]) -> str:
         L.append(f"| {n}. {name} | {_fmt(d)} | {_fmt(b)} | {_fmt(b / d, 2) if d and not math.isnan(d) and not math.isnan(b) else '—'} |")
 
     L.append("\n## Teste de H1 — o DarkSherlock é mais rápido (Wilcoxon signed-rank, unilateral)\n")
-    if len(paired) >= 2:
+    if len(paired) >= MIN_PAIRS:
         w = wilcoxon_signed_rank([p["ds_mean"] - p["baseline"] for p in paired], "less")
         faster = sum(1 for p in paired if p["ds_mean"] < p["baseline"])
         L.append(f"- Pares (cenários completos): {len(paired)} · DarkSherlock mais rápido em {faster} de {len(paired)}.")
         L.append(f"- W⁺ = {_fmt(w['w_plus'], 1)} (de {_fmt(w.get('w_total', float('nan')), 1)}), "
                  f"n efetivo = {w['n']}, **p (exato, unilateral) = {_fmt_p(w['p'])}**; α = 0.05.")
-        if w["n"] and 0.5 ** w["n"] > 0.05:
-            L.append(f"- Atenção: com {w['n']} pares efetivos o menor p possível ({0.5 ** w['n']:.3f}) excede 0.05; "
-                     "o teste não pode rejeitar H0.")
     else:
-        L.append("- Menos de 2 cenários com baseline completo: teste não calculável.")
+        L.append(f"- {len(paired)} cenário(s) completo(s), menos de {MIN_PAIRS}: a EQ-01 é só descritiva, sem teste.")
 
     if warnings:
         L.append("\n**Avisos:**")
@@ -305,6 +332,8 @@ def main() -> int:
     ap.add_argument("--model", required=True)
     ap.add_argument("--since", default="00000000", help="Só execuções com data de ficheiro >= AAAAMMDD.")
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--scenarios", default=None,
+                    help="IDs completos segundo o PROTOCOLO.md, separados por vírgulas (default: todos com as 5 etapas).")
     versions.add_argument(ap)
     ap.add_argument("--raw", default=str(BASE / "results" / "raw_runs_*.csv"))
     ap.add_argument("--investigations", default=str(BASE.parent / "investigations"))
@@ -312,6 +341,11 @@ def main() -> int:
     ap.add_argument("--out", default=str(BASE / "results" / "eq01_tabela13.md"))
     args = ap.parse_args()
 
+    scenarios = [s.strip().upper() for s in args.scenarios.split(",")] if args.scenarios else None
+    unknown = set(scenarios or []) - set(SCENARIO_IDS)
+    if unknown:
+        print(f"ERRO: cenários desconhecidos: {', '.join(sorted(unknown))}.", file=sys.stderr)
+        return 2
     try:
         ds, w1 = load_darksherlock(args.raw, Path(args.investigations), args.model, args.since, args.runs,
                                    args.pipeline_version)
@@ -322,7 +356,7 @@ def main() -> int:
         print(f"ERRO: nenhuma execução de {args.model!r} desde {args.since} (raw: {args.raw}).")
         return 1
     base, w2 = load_baseline(Path(args.timing_log))
-    md = render(build(ds, base), {"model": args.model, "since": args.since, "runs": args.runs}, w1 + w2)
+    md = render(build(ds, base, scenarios), {"model": args.model, "since": args.since, "runs": args.runs}, w1 + w2)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(md, encoding="utf-8")
     print(md)
