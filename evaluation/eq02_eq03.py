@@ -52,6 +52,16 @@ Decisões de operacionalização (documentar na metodologia):
     contam no pool, e ficam fora do κ (não foram julgadas por pessoas). A regra
     tem de ser fixada e justificada antes da revisão.
 
+  - Revisor único (build --single-reviewer, o caso do PROTOCOLO.md): gera só a folha A
+    e recheck_<ID>.csv, com 20 % das fontes sorteadas, para o mesmo revisor voltar a
+    rotular pelo menos 24 h depois. Os rótulos que contam são os da folha A; o κ
+    passa a medir a concordância do revisor consigo próprio. Não copiar a folha A
+    para uma folha B: daria um κ de 1 sem significado.
+  - Motores do baseline: o recall do DarkSherlock é também calculado só com as fontes
+    encontradas por Ahmia, Tor66 ou The Deep Searches (found_by), para separar o efeito
+    da automação do de consultar mais motores. Aproximação: parte dos resultados já
+    juntos, depois do limite por anfitrião.
+
 Uso:
     python evaluation/eq02_eq03.py build --scenario A1 \\
         --darksherlock "investigations/eval_A1_*.json" \\
@@ -97,6 +107,8 @@ _LABEL_ALIASES = {
 DEFAULT_OUT_DIR = Path(__file__).resolve().parent / "ground_truth"
 KAPPA_THRESHOLD = 0.6
 TOP_K = 20
+RECHECK_SHARE = 0.2
+BASELINE_ENGINES = {"Ahmia", "Tor66", "The Deep Searches"}  # baseline_manual/README.md
 
 
 # ---------------------------------------------------------------------------
@@ -307,6 +319,10 @@ def cmd_build(args) -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    other = out / (f"review_{scenario}_B.csv" if args.single_reviewer else f"recheck_{scenario}.csv")
+    if other.exists():
+        print(f"ERRO: {other} já existe: as folhas de {scenario} foram criadas com outro número de revisores.")
+        return 1
 
     prelabel_re = re.compile(args.prelabel_regex, re.IGNORECASE) if args.prelabel_regex else None
     prelabeled = sorted(u for u in pool if prelabel_re and (prelabel_re.search(u) or prelabel_re.search(pool[u]["url"])))
@@ -329,11 +345,17 @@ def cmd_build(args) -> int:
 
     order = sorted(u for u in pool if u not in set(prelabeled))
     random.Random(args.seed).shuffle(order)
-    for reviewer in ("A", "B"):
-        with open(out / f"review_{scenario}_{reviewer}.csv", "w", newline="", encoding="utf-8-sig") as f:
+    sheets = {f"review_{scenario}_A.csv": order}
+    if args.single_reviewer:
+        sample = random.Random(f"{args.seed}-recheck-{scenario}").sample(order, math.ceil(RECHECK_SHARE * len(order)))
+        sheets[f"recheck_{scenario}.csv"] = sample
+    else:
+        sheets[f"review_{scenario}_B.csv"] = order
+    for name, urls in sheets.items():
+        with open(out / name, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f)
             w.writerow(["n", "url", "title", "label", "notes"])
-            for n, u in enumerate(order, 1):
+            for n, u in enumerate(urls, 1):
                 w.writerow([n, pool[u]["url"], pool[u]["title"], "", ""])
 
     only_ds = sum(1 for e in pool.values() if e["ds_runs"] and not e["in_manual"])
@@ -343,8 +365,10 @@ def cmd_build(args) -> int:
           f"Só DarkSherlock: {only_ds} · só manual: {only_manual} · ambos: {both}.")
     if prelabel_re:
         print(f"Pré-rotuladas como não relevantes (regex): {len(prelabeled)}; a rever por pessoas: {len(order)}.")
-    print(f"Folhas de revisão (ordem aleatória, sem indicar a origem): {out}/review_{scenario}_A.csv e _B.csv")
-    print("Rótulos: relevant (r) / not_relevant (n) / inaccessible (i). Cada revisor preenche a sua folha sem ver a do outro.")
+    print(f"Folhas de revisão (ordem aleatória, sem indicar a origem) em {out}: {', '.join(sheets)}")
+    print("Rótulos: relevant (r) / not_relevant (n) / inaccessible (i). " + (
+        f"Preenche recheck_{scenario}.csv pelo menos 24 h depois, sem ver os primeiros rótulos."
+        if args.single_reviewer else "Cada revisor preenche a sua folha sem ver a do outro."))
     return 0
 
 
@@ -364,14 +388,22 @@ def _read_labels(path: Path, scenario: str, who: str) -> dict[str, str | None]:
 def resolve_labels(scenario: str, gt_dir: Path, allow_unresolved: bool) -> tuple[dict[str, str], list, list, int]:
     """Rótulo final por URL. Devolve (final, pares (a, b) para o κ, discordâncias não resolvidas)."""
     pa, pb = gt_dir / f"review_{scenario}_A.csv", gt_dir / f"review_{scenario}_B.csv"
+    recheck = gt_dir / f"recheck_{scenario}.csv"
+    single = recheck.is_file()
+    if single:
+        if pb.is_file():
+            raise ValueError(f"{scenario}: há {pb.name} e {recheck.name}; ou há dois revisores ou há um.")
+        pb = recheck
     if not (pa.is_file() and pb.is_file()):
         raise FileNotFoundError(f"faltam as folhas de revisão de {scenario} ({pa.name}, {pb.name}) em {gt_dir}")
     a, b = _read_labels(pa, scenario, "A"), _read_labels(pb, scenario, "B")
-    if set(a) != set(b):
+    if single and not set(b) <= set(a):
+        raise ValueError(f"{scenario}: {pb.name} tem URLs que não estão em {pa.name}.")
+    if not single and set(a) != set(b):
         raise ValueError(f"{scenario}: as folhas A e B não têm as mesmas URLs.")
-    blank = [u for u in a if a[u] is None or b[u] is None]
+    blank = [u for u in a if a[u] is None or b.get(u, a[u]) is None]
     if blank:
-        raise ValueError(f"{scenario}: {len(blank)} URL(s) sem rótulo (ex.: {blank[0]}). Os dois revisores têm de rotular tudo.")
+        raise ValueError(f"{scenario}: {len(blank)} URL(s) sem rótulo (ex.: {blank[0]}). As duas folhas têm de estar completas.")
 
     final_path = gt_dir / f"review_{scenario}_final.csv"
     resolved = _read_labels(final_path, scenario, "final") if final_path.is_file() else {}
@@ -388,6 +420,9 @@ def resolve_labels(scenario: str, gt_dir: Path, allow_unresolved: bool) -> tuple
             raise ValueError(f"{scenario}: {len(clash)} URL(s) pré-rotulada(s) também constam das folhas de revisão "
                              f"(ex.: {sorted(clash)[0]}). Reconstrói as folhas com 'build'.")
         final.update(prelabeled)
+    if single:  # contam os primeiros rótulos; a segunda ronda só mede a concordância
+        final.update(a)
+        return final, [(a[u], b[u]) for u in b], [], len(prelabeled)
     for u in a:
         pairs.append((a[u], b[u]))
         if a[u] == b[u]:
@@ -438,6 +473,8 @@ def analyze_scenario(scenario: str, gt_dir: Path, investigations: str, manual_di
             "recall": recall, "p20_llm": p_llm, "r20_llm": r_llm, "f1_llm": f_llm,
             "p20_first20": p_f20, "r20_first20": r_f20, "f1_first20": f_f20,
             "stage4_outcome": run["stage4_outcome"],
+            "recall_baseline_engines": len({u for u in run["retrieved"] if run["found_by"][u] & BASELINE_ENGINES} & relevant)
+            / len(relevant) if relevant else float("nan"),
         })
 
     manual_row = None
@@ -456,7 +493,8 @@ def analyze_scenario(scenario: str, gt_dir: Path, investigations: str, manual_di
 
     labels_a, labels_b = [p[0] for p in pairs], [p[1] for p in pairs]
     return {
-        "scenario": scenario, "domain": _scenario_domain(scenario), "n_pool": len(final) + len(unresolved),
+        "scenario": scenario, "single": (gt_dir / f"recheck_{scenario}.csv").is_file(),
+        "domain": _scenario_domain(scenario), "n_pool": len(final) + len(unresolved),
         "n_relevant": len(relevant), "n_inaccessible": len(inaccessible), "n_unresolved": len(unresolved),
         "n_prelabeled": n_prelabeled,
         "n_unlabeled": len(unlabeled), "kappa_3": cohen_kappa(labels_a, labels_b),
@@ -472,7 +510,12 @@ def analyze_scenario(scenario: str, gt_dir: Path, investigations: str, manual_di
 def render_summary(results: list[dict]) -> str:
     lines = ["# EQ-02 e EQ-03 — cobertura e qualidade da filtragem\n"]
 
-    lines.append("## Concordância entre revisores (κ de Cohen)\n")
+    if all(r["single"] for r in results):
+        lines.append("## Concordância do revisor consigo próprio (κ de Cohen)\n")
+        lines.append("Um só revisor, que voltou a rotular uma amostra das fontes. "
+                     "**Não substitui a concordância entre dois revisores.**\n")
+    else:
+        lines.append("## Concordância entre revisores (κ de Cohen)\n")
     lines.append("| Cenário | Fontes no pool | Pré-rotuladas | Relevantes | Inacessíveis | κ (3 classes) | κ (relevante vs. resto) | Aceitável (≥ 0,6) |")
     lines.append("|---|---|---|---|---|---|---|---|")
     all_pairs = []
@@ -489,13 +532,14 @@ def render_summary(results: list[dict]) -> str:
 
     lines.append("\n## EQ-02 — recall sobre as fontes relevantes (por cenário)\n")
     lines.append("Recall do DarkSherlock: média ± desvio-padrão entre execuções (n execuções entre parênteses).\n")
-    lines.append("| Cenário | Relevantes | Recall DarkSherlock | Recall manual | Só DarkSherlock | Só manual | Motores produtivos (DS / manual) |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| Cenário | Relevantes | Recall DarkSherlock | Recall DS, só motores do baseline | Recall manual | Só DarkSherlock | Só manual | Motores produtivos (DS / manual) |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for r in results:
         rec = [x["recall"] for x in r["per_run"]]
         m = r["manual"]
         lines.append(
-            f"| {r['scenario']} | {r['n_relevant']} | {_fmt_ms(rec)} ({len(rec)}) | {_fmt(m['recall']) if m else '—'} | "
+            f"| {r['scenario']} | {r['n_relevant']} | {_fmt_ms(rec)} ({len(rec)}) | "
+            f"{_fmt_ms([x['recall_baseline_engines'] for x in r['per_run']])} | {_fmt(m['recall']) if m else '—'} | "
             f"{r['unique_relevant_ds'] if m else '—'} | {r['unique_relevant_manual'] if m else '—'} | "
             f"{r['productive_engines_ds']} / {r['productive_engines_manual'] if m else '—'} |"
         )
@@ -579,11 +623,14 @@ def cmd_analyze(args) -> int:
             errors += 1
     if not results:
         return 1
+    if len({r["single"] for r in results}) > 1:
+        print("ERRO: há cenários com um revisor e outros com dois. Analisa-os à parte, com --scenarios.")
+        return 1
 
     out = Path(args.out) if args.out else gt_dir
     out.mkdir(parents=True, exist_ok=True)
     fields = ["scenario_id", "domain", "run", "file", "n_retrieved", "relevant_retrieved", "n_relevant", "recall",
-              "p20_llm", "r20_llm", "f1_llm", "p20_first20", "r20_first20", "f1_first20", "stage4_outcome"]
+              "p20_llm", "r20_llm", "f1_llm", "p20_first20", "r20_first20", "f1_first20", "stage4_outcome", "recall_baseline_engines"]
     with open(out / "eq02_eq03_per_run.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
@@ -612,6 +659,8 @@ def main() -> int:
     run_kinds.add_argument(b)
     b.add_argument("--prelabel-regex", default=None,
                    help="Expressão (sobre o URL) das fontes a marcar como não relevantes sem revisão humana.")
+    b.add_argument("--single-reviewer", action="store_true",
+                   help="Um só revisor: folha A e uma amostra de 20 %% para voltar a rotular (PROTOCOLO.md, secção 5).")
     b.set_defaults(func=cmd_build)
 
     a = sub.add_parser("analyze", help="Calcula κ, recall, P@20, R@20 e F1@20 a partir das folhas preenchidas.")

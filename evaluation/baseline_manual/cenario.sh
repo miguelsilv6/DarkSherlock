@@ -43,6 +43,8 @@ case "$S" in
   B2) Q='Ragnar Locker TAP Air Portugal';;
   C2) Q='LinkedIn scraped data 700 million';;
   D2) Q='Toyota T-Connect access key leak';;
+  B3) Q='SmokeLoader malware';;
+  D3) Q='Lapsus$ Impresa leak';;
   *) morre "cenário desconhecido: $S";;
 esac
 case "$DE" in 1|2|3|p|4|5) ;; *) morre "etapa desconhecida: $DE";; esac

@@ -194,3 +194,15 @@ concordância consigo próprio, que **não substitui** a de dois revisores.
   o teste. A decisão foi tomada sem ver os resultados do DarkSherlock.
 - **28/12/2026, B1:** as páginas de resultados do Ahmia e do Tor66 vieram dos sites `ahmia.fi` e
   `www.tor66.net`, e não dos .onion que a ferramenta usa.
+- **02/01/2027, mais dois cenários:** juntam-se o B3 (`SmokeLoader malware`) e o D3 (`Lapsus$ Impresa
+  leak`), casos públicos já definidos em `scenarios.public.json`, depois do D2. Ordem do que falta:
+  C1, D1, A2, B2, C2, D2, B3, D3. Motivo: com o A1 e o B1 incompletos restavam seis cenários, o
+  mínimo para o teste, sem margem para falhas. O C3 fica de fora porque prevê um NIF real. O
+  domínio A fica só com o A2, e por isso não se tiram conclusões por domínio.
+- **02/01/2027, análise:** acrescentam-se à secção 6 (1) o IC de 95 % da média geométrica do *speedup*,
+  que passa a ser o resultado principal da EQ-01, ao lado do teste já previsto; (2) a EQ-01 com e sem
+  o C1, que é um controlo negativo; (3) o *recall* do DarkSherlock só com os três motores do baseline.
+  As EQ-02 a EQ-04 continuam sem teste de hipóteses.
+- **02/01/2027, scripts:** os de análise passam a seguir este protocolo: cenários completos indicados
+  à mão, um só revisor, e evidência da EQ-04 com o mesmo formato nas duas condições. A ferramenta
+  avaliada não muda e continua a ser a do *commit* `c93f58e`.

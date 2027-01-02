@@ -94,3 +94,33 @@ def test_no_evidence_headings():
     assert E.is_no_evidence("## Sem dados suficientes para análise\n\nx")
     assert E.is_no_evidence("\n## Sem evidência suficiente para análise\n")
     assert not E.is_no_evidence("## 1. Query: x\n\n## Sem evidência suficiente")
+
+
+def test_single_reviewer(tmp_path):
+    man, out = tmp_path / "man", tmp_path / "out"
+    (man / "reports").mkdir(parents=True)
+    for sc in ("A1", "C2"):
+        json.dump({"scenario_id": sc, "model": "M", "summary": f"## 1. Query: {sc}\n", "scraped_content": {"http://x.onion": "texto"}},
+                  open(tmp_path / f"eval_{sc}_20261229_100000.json", "w"))
+        (man / "reports" / f"report_{sc}.md").write_text(f"## 1. Query: {sc}\n", encoding="utf-8")
+        (man / "sources" / sc).mkdir(parents=True)
+        (man / "sources" / sc / "fonte03.txt").write_text("texto", encoding="utf-8")
+    run = lambda *a: subprocess.run([sys.executable, SCRIPT, *a, "--out", str(out)], capture_output=True, text=True)  # noqa: E731
+    r = run("build", "--investigations", str(tmp_path / "eval_*.json"), "--model", "M", "--manual-dir", str(man),
+            "--scenarios", "C2", "--single-reviewer")
+    assert r.returncode == 0, r.stdout + r.stderr
+    key = json.load(open(out / "private" / "key.json"))["reports"]
+    assert {v["scenario"] for v in key.values()} == {"C2"} and not (out / "reviewer_B").exists()
+    ev = {v["condition"]: (out / "reviewer_A" / "evidence" / f"{rid}.md").read_text(encoding="utf-8") for rid, v in key.items()}
+    assert "[FONTE 3]" in ev["manual"]
+    assert ev["manual"].replace("[FONTE 3]", "[FONTE 1]") == ev["DarkSherlock"]   # o formato não denuncia a origem
+    p = out / "reviewer_A" / "scores_A.csv"
+    rows = list(csv.DictReader(open(p, encoding="utf-8-sig")))
+    for row in rows:
+        row.update({d: 4 for d in E.DIMENSIONS}, afirmacoes_verificaveis=10, afirmacoes_citacao_valida=8)
+    with open(p, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=rows[0].keys()); w.writeheader(); w.writerows(rows)
+    r = run("analyze")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Um só avaliador" in r.stdout and "κ" not in r.stdout and "Teste de H1" not in r.stdout
+    assert "| manual | 80.0 % | 20.0 % | 80.0 % (8/10) |" in r.stdout

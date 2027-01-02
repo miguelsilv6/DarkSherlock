@@ -1,6 +1,7 @@
 import csv
 import itertools
 import json
+import math
 import random
 import subprocess
 import sys
@@ -64,3 +65,30 @@ def test_end_to_end(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Global (n = 10)" in r.stdout and "etapa 3: 2 registos" in r.stdout
     assert "| A1 | 3 | 601.0 | 1.0 | 6400.0 | 10.65 |" in r.stdout
+
+
+def test_geometric_mean_ci():
+    # t(0,975; 3 gl) = 3,18245
+    gm, lo, hi = T.geometric_mean_ci([1, 2, 4, 8])
+    half = 3.18245 * (math.log(2) * math.sqrt(5 / 3)) / 2
+    assert gm == pytest.approx(math.sqrt(8))
+    assert (lo, hi) == (pytest.approx(gm * math.exp(-half), rel=1e-4), pytest.approx(gm * math.exp(half), rel=1e-4))
+
+
+def _built(ids, scenarios):
+    ds = {sc: [{"total_ms": 1000 + i}] * 3 for i, sc in enumerate(ids)}
+    base = {sc: {n: 10.0 for n in range(1, 6)} for sc in ids}
+    return T.render(T.build(ds, base, scenarios), {"model": "M", "since": "0", "runs": 3}, [])
+
+
+def test_scenarios_exclude_incomplete_ones():
+    ids = ["A1", "A3", "B1", "A2", "B2", "C1", "C2", "D1", "D2"]
+    md = _built(ids, ["A2", "B2", "C1", "C2", "D1", "D2"])
+    assert "Global (n = 6)" in md and "| A1 (excluído) |" in md and "= 0.016**" in md
+    assert "| Threat Intel | 1 |" in md      # A1 e A3 também não entram por domínio
+    assert "B3" not in md                    # sem dados e fora da lista: nem aparece
+
+
+def test_fewer_than_six_is_descriptive():
+    md = _built(["A2", "B2", "C1", "D1"], None)
+    assert "só descritiva" in md and "p (exato" not in md
